@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="plugin" group="hikashop" method="upgrade">
+    <name>هیکاشاپ - آموژ: شخصی‌دوزی</name>
+    <author>NetParsi</author>
+    <creationDate>2026-12</creationDate>
+    <copyright>(C) NetParsi</copyright>
+    <license>GNU General Public License version 2 or later</license>
+    <authorUrl>https://netparsi.com</authorUrl>
+    <version>1.0.0</version>
+    <description>سوییچ «درخواست شخصی‌دوزی» در صفحه سفارش: با روشن شدن، هزینه ثابت به مبلغ سفارش اضافه و وارد کردن توضیحات الزامی می‌شود. بلوک «آموژ: درخواست شخصی‌دوزی» را در هیکاشاپ ← پیکربندی ← روند خرید اضافه کنید.</description>
+    <files>
+        <filename plugin="amujtailoring">amujtailoring.php</filename>
+        <folder>tmpl</folder>
+    </files>
+    <config>
+        <fields name="params">
+            <fieldset name="basic">
+                <field name="fee" type="number" default="1500000" min="0" step="1000" label="هزینه شخصی‌دوزی (تومان)"
+                    description="مبلغی که با روشن کردن سوییچ به سفارش اضافه می‌شود."/>
+                <field name="title" type="text" default="شخصی‌دوزی" label="عنوان"
+                    description="در صفحه سفارش، فاکتور، ایمیل و مدیریت سفارش نمایش داده می‌شود."/>
+            </fieldset>
+        </fields>
+    </config>
+</extension>

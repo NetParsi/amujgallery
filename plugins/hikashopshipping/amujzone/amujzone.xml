@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="plugin" group="hikashopshipping" method="upgrade">
+    <name>هیکاشاپ - آموژ: ارسال بر اساس شهر</name>
+    <author>NetParsi</author>
+    <creationDate>2026-12</creationDate>
+    <copyright>(C) NetParsi</copyright>
+    <license>GNU General Public License version 2 or later</license>
+    <authorUrl>https://netparsi.com</authorUrl>
+    <version>1.0.0</version>
+    <description>روش ارسالی که فقط در شهرهای پیک (مثل پیک موتوری تهران) یا فقط خارج از آن‌ها (مثل ماهکس برای شهرستان‌ها) نمایش داده می‌شود، با امکان پس‌کرایه. روش‌ها را در هیکاشاپ ← روش‌های ارسال با نوع «amujzone» بسازید.</description>
+    <files>
+        <filename plugin="amujzone">amujzone.php</filename>
+    </files>
+    <params addpath="/components/com_hikashop/params">
+        <param name="pluginoptions" type="pluginoptions" default="plugin" label="hikashop" description="HikaShop options" />
+    </params>
+    <config>
+        <fields name="params" addfieldpath="/components/com_hikashop/fields">
+            <fieldset name="basic">
+                <field id="pluginoptions" name="pluginoptions" type="pluginoptions" label="hikashop" description="HikaShop options" />
+            </fieldset>
+        </fields>
+    </config>
+</extension>

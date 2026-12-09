@@ -59,12 +59,27 @@ if ($catId && $withSub) {
         . ' ON c.category_left BETWEEN p.category_left AND p.category_right WHERE p.category_id = ' . $catId . ' AND c.category_published = 1')->loadColumn();
 }
 $orders = ['product_created' => 'p.product_created DESC', 'product_sales' => 'p.product_sales DESC', 'product_name' => 'p.product_name ASC'];
-$order  = $orders[$hk['product_order'] ?? ''] ?? 'MIN(pc.ordering) ASC';
+$order  = $orders[$hk['product_order'] ?? ''] ?? 'p.product_created DESC';
 $pool   = $cats ? $db->setQuery('SELECT p.product_id, p.product_created FROM ' . hikashop_table('product') . ' p'
     . ' JOIN ' . hikashop_table('product_category') . ' pc ON pc.product_id = p.product_id'
     . ' WHERE p.product_type = "main" AND p.product_published = 1 AND pc.category_id IN (' . implode(',', array_map('intval', $cats)) . ')'
     . ' GROUP BY p.product_id, p.product_created, p.product_sales, p.product_name ORDER BY ' . $order . ', p.product_id DESC')->loadAssocList('product_id', 'product_created') : [];
 $all = $pool ? amuj_hika_products(array_keys($pool)) : [];
+
+// Custom-field values come from the same HikaShop fields shown in product specifications.
+$specOptions = [];
+foreach ($all as $product) {
+    foreach ($product['specs'] ?? [] as $key => $spec) {
+        $specOptions[$key]['label'] = $spec['label'];
+        foreach ($spec['texts'] ?? [$spec['value'] => $spec['text']] as $value => $text) {
+            $specOptions[$key]['values'][$value] = $text;
+        }
+    }
+}
+foreach ($specOptions as &$specOption) {
+    uksort($specOption['values'], static fn ($a, $b) => strnatcmp((string) $a, (string) $b));
+}
+unset($specOption);
 
 // Options of the panel
 $optSizes = $optColors = [];
@@ -118,9 +133,20 @@ $fPrice   = $input->getString('price', '');
 $fPrice   = isset($optPrices[$fPrice]) ? $fPrice : '';
 $fSort    = $input->getCmd('sort', '');
 $fSort    = isset($optSorts[$fSort]) ? $fSort : '';
-$filtered = $fSize || $fColor || $fPrice !== '' || $fSort;
+$fSpecs = [];
+foreach ($specOptions as $key => $option) {
+    $values = $readList('cf_' . $key);
+    $values = array_values(array_unique(array_filter($values, static fn ($v) => array_key_exists($v, $option['values']))));
+    if ($values) {
+        $fSpecs[$key] = $values;
+    }
+}
+$filtered = $fSize || $fColor || $fPrice !== '' || $fSort || $fSpecs;
 $baseUrl  = $active ? Route::_('index.php?Itemid=' . (int) $active->id) : Uri::current();
 $query    = array_filter(['size' => $fSize, 'color' => $fColor, 'price' => $fPrice, 'sort' => $fSort]);
+foreach ($fSpecs as $key => $values) {
+    $query['cf_' . $key] = $values;
+}
 $urlWith  = function (array $q) use ($baseUrl) {
     $q = array_filter($q);
     return $baseUrl . ($q ? (strpos($baseUrl, '?') === false ? '?' : '&') . http_build_query($q) : '');
@@ -128,7 +154,12 @@ $urlWith  = function (array $q) use ($baseUrl) {
 
 if ($filtered) {
     [$pa, $pb] = $fPrice !== '' ? array_map('floatval', explode('-', $fPrice)) : [0, 0];
-    $list = array_filter($all, function ($p) use ($fSize, $fColor, $fPrice, $pa, $pb) {
+    $list = array_filter($all, function ($p) use ($fSize, $fColor, $fPrice, $pa, $pb, $fSpecs) {
+        foreach ($fSpecs as $key => $values) {
+            if (!array_intersect($p['specs'][$key]['values'] ?? [], $values)) {
+                return false;
+            }
+        }
         if ($fColor && !array_intersect($p['color_names'], $fColor)) {
             return false;
         }
@@ -155,7 +186,7 @@ if ($filtered) {
         return true;
     });
     if ($fSort === 'new') {
-        uksort($list, function ($a, $b) use ($pool) { return $pool[$b] <=> $pool[$a]; });
+        uksort($list, function ($a, $b) use ($pool) { return [$pool[$b], (int) $b] <=> [$pool[$a], (int) $a]; });
     } elseif ($fSort === 'cheap' || $fSort === 'expensive') {
         uasort($list, function ($a, $b) use ($fSort) { return $fSort === 'cheap' ? $a['price'] <=> $b['price'] : $b['price'] <=> $a['price']; });
     }
@@ -173,6 +204,14 @@ if ($filtered) {
 
 // Chosen filters as removable chips
 $chosen = [];
+foreach ($fSpecs as $key => $values) {
+    foreach ($values as $value) {
+        $remaining = $query;
+        $remaining['cf_' . $key] = array_values(array_diff($values, [$value]));
+        $chosen[] = [$specOptions[$key]['label'] . ': ' . amuj_fa($specOptions[$key]['values'][$value]),
+            $urlWith($remaining)];
+    }
+}
 foreach ($fSize as $v) {
     $chosen[] = ['سایز ' . amuj_fa($v), $urlWith(['size' => array_values(array_diff($fSize, [$v]))] + $query)];
 }
@@ -299,6 +338,15 @@ amuj_seo([
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
+
+            <?php foreach ($specOptions as $key => $option) : ?>
+                <h4><?php echo $this->escape($option['label']); ?></h4>
+                <div class="az-chips">
+                    <?php foreach ($option['values'] as $value => $text) : ?>
+                        <label><input type="checkbox" name="cf_<?php echo $this->escape($key); ?>[]" value="<?php echo $this->escape((string) $value); ?>"<?php echo in_array((string) $value, $fSpecs[$key] ?? [], true) ? ' checked' : ''; ?>><span><?php echo $this->escape(amuj_fa($text)); ?></span></label>
+                    <?php endforeach; ?>
+                </div>
+            <?php endforeach; ?>
 
             <h4>مرتب‌سازی</h4>
             <div class="az-chips">

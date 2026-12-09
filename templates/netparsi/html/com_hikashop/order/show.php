@@ -55,6 +55,7 @@ foreach ((array) ($order->additional ?? []) as $add) {
     }
 }
 $total = (float) $order->order_full_price;
+$tailor = amuj_order_tailoring($order);
 
 // Delivery and payment
 $address = $order->shipping_address ?? $order->billing_address ?? null;
@@ -75,7 +76,7 @@ $payName = $payment->payment_name ?? ($wallet > 0 && $total <= 0 ? 'کیف پو�
 
 // Unpaid: bank-transfer instructions, or a "pay now" link for an online gateway
 $unpaid  = in_array($order->order_status, explode(',', hikashop_config()->get('order_unpaid_statuses', 'created')), true) && $total > 0;
-$payInfo = $unpaid && $order->order_payment_method === 'banktransfer' ? (string) ($payment->payment_params->information ?? '') : '';
+$payInfo = $unpaid && $order->order_payment_method === 'banktransfer' ? amuj_bank_info((string) ($payment->payment_params->information ?? '')) : '';
 $payUrl  = $unpaid && !in_array($order->order_payment_method, ['banktransfer', 'club', ''], true)
     ? hikashop_completeLink('order&task=pay&order_id=' . (int) $order->order_id . $this->url_itemid) : '';
 
@@ -85,7 +86,7 @@ amuj_account_open('order');
 
 <div class="az-order-head">
     <div>
-        <h1 class="az-account-title" dir="ltr"><?php echo amuj_fa($order->order_number); ?></h1>
+        <h1 class="az-account-title" dir="ltr"><?php echo amuj_order_no($order->order_number); ?></h1>
         <span class="az-muted">ثبت شده در <?php echo amuj_jdate($order->order_created, true); ?></span>
     </div>
     <span class="az-badge az-badge--<?php echo $mod; ?>"><?php echo $label; ?></span>
@@ -115,7 +116,7 @@ amuj_account_open('order');
     <div class="az-thanks-pay az-order-pay">
         <div class="az-thanks-pay-amount"><span>مبلغ قابل واریز</span><strong><?php echo amuj_price($total); ?></strong></div>
         <div class="az-thanks-pay-info"><?php echo $payInfo; ?></div>
-        <p class="az-small az-muted">شماره سفارش (<?php echo amuj_fa($order->order_number); ?>) را در توضیحات واریز بنویسید. سفارش پس از تأیید واریز ارسال می‌شود.</p>
+        <p class="az-small az-muted">شماره سفارش (<?php echo amuj_order_no($order->order_number); ?>) را در توضیحات واریز بنویسید. سفارش پس از تأیید واریز ارسال می‌شود.</p>
     </div>
 <?php elseif ($payUrl) : ?>
     <div class="az-thanks-pay az-order-pay">
@@ -167,13 +168,17 @@ amuj_account_open('order');
             <?php endif; ?>
             <?php if ($shipName) : ?><dt>روش ارسال</dt><dd><?php echo $this->escape($shipName); ?></dd><?php endif; ?>
             <?php if ($payName) : ?><dt>روش پرداخت</dt><dd><?php echo $this->escape($payName); ?></dd><?php endif; ?>
+            <?php if ($tailor) : ?><dt><?php echo $this->escape($tailor['title']); ?></dt><dd class="az-tailor-text-dd"><?php echo nl2br($this->escape($tailor['notes'] ?: '—')); ?></dd><?php endif; ?>
         </dl>
         <div class="az-order-sum">
             <div class="az-summary-row"><span>جمع کالاها</span><span><?php echo amuj_price($subtotal); ?></span></div>
             <?php if ((float) $order->order_discount_price > 0) : ?>
                 <div class="az-summary-row az-co-minus"><span>تخفیف<?php echo $order->order_discount_code ? ' <small class="az-muted">(' . $this->escape($order->order_discount_code) . ')</small>' : ''; ?></span><span>− <?php echo amuj_price((float) $order->order_discount_price); ?></span></div>
             <?php endif; ?>
-            <div class="az-summary-row"><span>هزینه ارسال</span><span><?php echo (float) $order->order_shipping_price > 0 ? amuj_price((float) $order->order_shipping_price) : 'رایگان'; ?></span></div>
+            <div class="az-summary-row"><span>هزینه ارسال</span><span><?php echo amuj_shipping_cost_text((float) $order->order_shipping_price, (string) $order->order_shipping_id, $subtotal); ?></span></div>
+            <?php if ($tailor) : ?>
+                <div class="az-summary-row"><span><?php echo $this->escape($tailor['title']); ?></span><span><?php echo amuj_price($tailor['price']); ?></span></div>
+            <?php endif; ?>
             <?php if ($wallet > 0) : ?>
                 <div class="az-summary-row az-co-minus"><span>پرداخت از کیف پول</span><span>− <?php echo amuj_price($wallet); ?></span></div>
             <?php endif; ?>

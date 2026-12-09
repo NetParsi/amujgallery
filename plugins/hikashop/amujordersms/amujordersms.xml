@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="plugin" group="hikashop" method="upgrade">
+    <name>هیکاشاپ - آموژ: پیامک سفارش به مدیر</name>
+    <author>NetParsi</author>
+    <creationDate>2026-12</creationDate>
+    <copyright>(C) NetParsi</copyright>
+    <license>GNU General Public License version 2 or later</license>
+    <authorUrl>https://netparsi.com</authorUrl>
+    <version>1.0.0</version>
+    <description>پیامک به مدیران فروشگاه: پس از پرداخت موفق سفارش، و هنگام ثبت سفارش کارت به کارت (با پترن جدا). برای هر سفارش فقط یک بار ارسال می‌شود و خطای پنل پیامک هرگز روند پرداخت را متوقف نمی‌کند. گزارش: administrator/logs/amuj-order-sms.php. جایگزین massaction «اطلاع رسانی مدیر» است؛ پس از فعال کردن، آن massaction را غیرفعال کنید.</description>
+    <files>
+        <filename plugin="amujordersms">amujordersms.php</filename>
+    </files>
+    <config>
+        <fields name="params">
+            <fieldset name="basic">
+                <field name="admins" type="textarea" rows="3" default="" label="شماره‌های مدیر"
+                    description="یک یا چند شماره موبایل، با ویرگول، فاصله یا خط جدید. خالی = متغیر سراسری admins."/>
+                <field name="paid_body_id" type="text" default="" filter="integer" label="کد پترن: پرداخت موفق"
+                    description="bodyId پترن پیامک پس از پرداخت موفق. خالی = متغیر سراسری sms_admins."/>
+                <field name="paid_args" type="text" default="{date};{total};{customer} - {mobile}" label="متغیرهای پترن پرداخت موفق"
+                    description="مقدار {0}، {1}، ... پترن به ترتیب، با ; جدا. قابل استفاده: {order_number} {order_id} {date} {time} {total} {customer} {mobile} {payment} {shipping} {tailoring}"/>
+                <field name="card_body_id" type="text" default="" filter="integer" label="کد پترن: سفارش کارت به کارت"
+                    description="bodyId پترن جدا برای سفارش کارت به کارت (هنگام ثبت سفارش). خالی = ارسال نمی‌شود."/>
+                <field name="card_args" type="text" default="{order_number};{total};{customer} - {mobile}" label="متغیرهای پترن کارت به کارت"
+                    description="مانند بالا، برای پترن کارت به کارت."/>
+                <field name="card_methods" type="text" default="banktransfer" label="نوع روش‌های کارت به کارت"
+                    description="نوع (type) روش‌های پرداخت هیکاشاپ که کارت به کارت حساب می‌شوند، با ویرگول."/>
+                <field name="paid_statuses" type="text" default="" label="وضعیت‌های پرداخت‌شده"
+                    description="با ویرگول. خالی = وضعیت تأییدشده‌ی هیکاشاپ (confirmed)."/>
+                <field name="skip_backend" type="radio" default="1" label="تأیید دستی در مدیریت پیامک نفرستد" layout="joomla.form.field.radio.switcher">
+                    <option value="0">JNO</option>
+                    <option value="1">JYES</option>
+                </field>
+                <field name="username" type="text" default="" label="نام کاربری پنل پیامک"
+                    description="خالی = همان تنظیمات ورود پیامکی (com_auth)، سپس متغیر سراسری sms_panel_username."/>
+                <field name="password" type="password" default="" label="رمز پنل پیامک"/>
+                <field name="test_mode" type="radio" default="0" label="حالت آزمایشی (بدون ارسال، فقط گزارش)" layout="joomla.form.field.radio.switcher">
+                    <option value="0">JNO</option>
+                    <option value="1">JYES</option>
+                </field>
+            </fieldset>
+        </fields>
+    </config>
+</extension>

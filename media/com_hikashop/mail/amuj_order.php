@@ -71,6 +71,7 @@ foreach ((array) ($order->additional ?? []) as $add) {
     }
 }
 $total = (float) $order->order_full_price;
+$tailor = amuj_order_tailoring($order);
 
 // Address
 $address = $order->shipping_address ?? $order->billing_address ?? null;
@@ -90,7 +91,7 @@ $payInfo = '';
 $unpaid = in_array($order->order_status, explode(',', hikashop_config()->get('order_unpaid_statuses', 'created')), true);
 if (!empty($amujMail['pay_info']) && $unpaid && $order->order_payment_method === 'banktransfer' && $total > 0) {
     $payment = hikashop_get('class.payment')->get($order->order_payment_id);
-    $payInfo = (string) ($payment->payment_params->information ?? '');
+    $payInfo = amuj_bank_info((string) ($payment->payment_params->information ?? ''), false);
 }
 
 $statusName = hikashop_orderStatus($order->order_status);
@@ -121,7 +122,7 @@ $row = function ($label, $value, $strong = false, $green = false) use ($cell) {
 
 <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#f5f5f2;margin-bottom:22px;">
 	<tr>
-		<td class="amuj-col" style="padding:14px 16px;<?php echo $cell; ?>"><span style="<?php echo $muted; ?>">شماره سفارش</span><br><strong dir="ltr"><?php echo amuj_fa($order->order_number); ?></strong></td>
+		<td class="amuj-col" style="padding:14px 16px;<?php echo $cell; ?>"><span style="<?php echo $muted; ?>">شماره سفارش</span><br><strong dir="ltr"><?php echo amuj_order_no($order->order_number); ?></strong></td>
 		<td class="amuj-col" style="padding:14px 16px;<?php echo $cell; ?>"><span style="<?php echo $muted; ?>">تاریخ</span><br><?php echo $date; ?></td>
 		<td class="amuj-col" style="padding:14px 16px;<?php echo $cell; ?>"><span style="<?php echo $muted; ?>">وضعیت</span><br><?php echo htmlspecialchars($statusName); ?></td>
 	</tr>
@@ -154,7 +155,7 @@ $row = function ($label, $value, $strong = false, $green = false) use ($cell) {
             <span style="<?php echo $muted; ?>">مبلغ قابل واریز</span><br>
             <strong style="font-size:17px;"><?php echo amuj_price($total); ?></strong>
             <div style="margin-top:10px;<?php echo $cell; ?>"><?php echo $payInfo; ?></div>
-            <div style="margin-top:6px;<?php echo $muted; ?>">شماره سفارش (<?php echo amuj_fa($order->order_number); ?>) را در توضیحات واریز بنویسید.</div>
+            <div style="margin-top:6px;<?php echo $muted; ?>">شماره سفارش (<?php echo amuj_order_no($order->order_number); ?>) را در توضیحات واریز بنویسید.</div>
         </td></tr>
     </table>
 <?php endif; ?>
@@ -199,7 +200,10 @@ $row = function ($label, $value, $strong = false, $green = false) use ($cell) {
     if ($discount > 0) {
         echo $row('تخفیف' . (!empty($order->order_discount_code) ? ' <span style="' . $muted . '">(' . htmlspecialchars($order->order_discount_code) . ')</span>' : ''), '− ' . amuj_price($discount), false, true);
     }
-    echo $row('هزینه ارسال', $shipping > 0 ? amuj_price($shipping) : 'رایگان');
+    echo $row('هزینه ارسال', amuj_shipping_cost_text($shipping, (string) $order->order_shipping_id, $subtotal));
+    if ($tailor) {
+        echo $row(htmlspecialchars($tailor['title']) . ($tailor['notes'] !== '' ? '<br><span style="' . $muted . '">' . nl2br(htmlspecialchars($tailor['notes'])) . '</span>' : ''), amuj_price($tailor['price']));
+    }
     if ($wallet > 0) {
         echo $row('پرداخت از کیف پول', '− ' . amuj_price($wallet), false, true);
     }

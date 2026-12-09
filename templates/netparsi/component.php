@@ -15,8 +15,6 @@ use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\Date\Date;
-use Joomla\CMS\Environment\Browser;
-$browser = Browser::getInstance();
 
 //JHtml::_('jquery.framework');
 

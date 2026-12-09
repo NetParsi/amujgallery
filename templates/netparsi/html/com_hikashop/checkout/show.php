@@ -33,7 +33,7 @@ if (in_array('end', array_column($contents, 'task'), true)) {
 }
 $lastStep = ($this->step + 1) == count($this->workflow['steps']);
 $side     = ['cart', 'plg.shop.club', 'coupon', 'terms'];
-$titles   = ['address' => 'آدرس تحویل', 'shipping' => 'روش ارسال', 'payment' => 'روش پرداخت', 'fields' => 'توضیحات سفارش'];
+$titles   = ['address' => 'آدرس تحویل', 'shipping' => 'روش ارسال', 'payment' => 'روش پرداخت', 'fields' => 'توضیحات سفارش', 'plg.shop.amujtailoring' => 'شخصی‌دوزی'];
 
 $main = $aside = '';
 $handleEnter = [];

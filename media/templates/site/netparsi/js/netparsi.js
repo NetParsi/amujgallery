@@ -150,13 +150,16 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
-  // Order detail: copy the parcel tracking code
-  document.querySelectorAll('[data-az-copy]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var text = btn.parentElement.querySelector('[data-az-copy-text]').textContent.replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); });
-      if (navigator.clipboard) navigator.clipboard.writeText(text);
-      notify('کد رهگیری کپی شد');
-    });
+  // Copy buttons: parcel tracking code, bank card numbers (data-az-copy = message shown after copying)
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-az-copy]') : null;
+    if (!btn) return;
+    var source = btn.parentElement.querySelector('[data-az-copy-text]');
+    if (!source) return;
+    var text = source.textContent.replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }).replace(/\s+/g, ' ').trim();
+    if (/^[\d ]{19}$/.test(text)) text = text.replace(/ /g, '');
+    if (navigator.clipboard) navigator.clipboard.writeText(text);
+    notify(btn.getAttribute('data-az-copy') || 'کد رهگیری کپی شد');
   });
 
   // Birthday form (dashboard modal and the club's birthday popup); a real customer: posted to the club extension (form action)
@@ -582,6 +585,20 @@ document.addEventListener('DOMContentLoaded', function () {
   };
   var markSizes = function () {
     if (!productBox) return;
+    var selectedSize = productBox.querySelector('[data-az-sizes] li.is-active');
+    var selected = variantMap[chosenColor() + '|' + (selectedSize ? selectedSize.dataset.value : '0')];
+    if (!selected) {
+      Object.keys(variantMap).some(function (key) {
+        if (key.split('|')[0] === chosenColor() && variantMap[key][1]) { selected = variantMap[key]; return true; }
+        return false;
+      });
+    }
+    if (selected && typeof selected[3] === 'string') {
+      productBox.dataset.price = selected[3];
+      var priceLabel = productBox.querySelector('[data-az-variant-price]');
+      if (priceLabel) priceLabel.textContent = selected[3];
+      if (selected[4]) document.querySelectorAll('[data-az-material]').forEach(function (el) { el.textContent = selected[4]; });
+    }
     productBox.querySelectorAll('[data-az-sizes] li[data-value]').forEach(function (li) {
       if (li.dataset.value === '0') return;
       var v = variantMap[chosenColor() + '|' + li.dataset.value];
@@ -593,6 +610,29 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   };
   if (productBox) {
+    var materialChoice = productBox.querySelector('[data-az-material-choice]');
+    var filterMaterialColors = function () {
+      if (!materialChoice) return;
+      var firstColor = null;
+      var activeVisible = false;
+      productBox.querySelectorAll('[data-az-color]').forEach(function (swatch) {
+        var matches = Object.keys(variantMap).some(function (key) {
+          return key.split('|')[0] === swatch.dataset.value && variantMap[key][4] === materialChoice.value;
+        });
+        swatch.hidden = !matches;
+        swatch.style.display = matches ? '' : 'none';
+        if (matches && !firstColor) firstColor = swatch;
+        if (matches && swatch.classList.contains('is-active')) activeVisible = true;
+      });
+      if (!activeVisible && firstColor) firstColor.click();
+      markSizes();
+    };
+    if (materialChoice) {
+      materialChoice.addEventListener('change', filterMaterialColors);
+      filterMaterialColors();
+    }
+    markSizes();
+    productBox.querySelector('[data-az-sizes]').addEventListener('click', function () { setTimeout(markSizes, 0); });
     productBox.querySelectorAll('[data-az-color]').forEach(function (s) {
       s.addEventListener('click', function () { setTimeout(markSizes, 0); });
     });

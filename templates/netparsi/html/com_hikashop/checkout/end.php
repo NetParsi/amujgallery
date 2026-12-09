@@ -31,7 +31,7 @@ endif;
 if ($gateway && trim(strip_tags($html)) !== '') : ?>
     <div class="az-thanks is-failed">
         <h1>اتصال به درگاه پرداخت انجام نشد</h1>
-        <p class="az-muted">سفارش شما (شماره <?php echo amuj_fa($this->order->order_number); ?>) ثبت شده اما پرداخت آغاز نشد. لطفاً دوباره تلاش کنید یا روش پرداخت دیگری انتخاب کنید.</p>
+        <p class="az-muted">سفارش شما (شماره <?php echo amuj_order_no($this->order->order_number); ?>) ثبت شده اما پرداخت آغاز نشد. لطفاً دوباره تلاش کنید یا روش پرداخت دیگری انتخاب کنید.</p>
         <div class="az-thanks-note" dir="auto"><?php echo $this->escape(trim(strip_tags($html))); ?></div>
         <div class="az-thanks-actions">
             <a class="az-btn" href="<?php echo amuj_order_url($this->order->order_id); ?>">مشاهده سفارش</a>
@@ -51,7 +51,7 @@ if (($order->order_payment_method ?? '') === 'banktransfer' && !empty($order->or
     $params = \Joomla\CMS\Factory::getDbo()->setQuery('SELECT payment_params FROM ' . hikashop_table('payment')
         . ' WHERE payment_id = ' . (int) $order->order_payment_id)->loadResult();
     $params = hikashop_unserialize($params);
-    $paymentInfo = !empty($params->information) ? hikashop_translate($params->information) : '';
+    $paymentInfo = !empty($params->information) ? amuj_bank_info(hikashop_translate($params->information)) : '';
 }
 
 require __DIR__ . '/_amuj_thanks.php';

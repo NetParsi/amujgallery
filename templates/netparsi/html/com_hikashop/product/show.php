@@ -32,21 +32,45 @@ $colorNames = $p['color_names'];
 $colorIds   = $p['color_ids'];
 $hasSizes   = !empty($p['size_ids']);
 $singleSize = count($p['sizes']) === 1;
+$materials = [];
+foreach ($p['variants'] as $variant) {
+    if (!empty($variant[4])) $materials[$variant[4]] = $variant[4];
+}
+$defaultMaterial = $p['variants'][($colorIds[0] ?? 0) . '|' . ($p['size_ids'][0] ?? 0)][4] ?? '';
 
 // Gallery: one photo per colour when the colours have their own photos, else the product photos
+$colorPhotoIndexes = [];
 if (count($p['color_images']) > 1) {
     $gallery = [];
     foreach ($colorIds as $i => $cid) {
         if (isset($p['color_images'][$cid])) {
-            $gallery[$i] = $p['color_images'][$cid];
+            $img = $p['color_images'][$cid];
+            $existingIndex = array_search($img, $gallery, true);
+            if ($existingIndex === false) {
+                $gallery[$i] = $img;
+                $existingIndex = $i;
+            }
+            $colorPhotoIndexes[$i] = $existingIndex;
         }
     }
 } else {
-    $gallery = $p['images'];
+    $gallery = array_values(array_unique($p['images']));
+}
+
+// Keep colour-photo indexes stable for swatches and include the remaining
+// product photos (details and additional angles) in the same gallery.
+if (count($p['color_images']) > 1) {
+    $extraIndex = count($colorIds);
+    foreach ($p['images'] as $img) {
+        if (!in_array($img, $gallery, true)) {
+            $gallery[$extraIndex++] = $img;
+        }
+    }
 }
 
 // Variants for the buy box: "colourId|sizeId" => [variant id, available]
 $variantJson = htmlspecialchars(json_encode($p['variants']), ENT_QUOTES);
+$displayPrice = $p['variants'][($colorIds[0] ?? 0) . '|' . ($p['size_ids'][0] ?? 0)][2] ?? $p['price'];
 $cartUrl     = Uri::root() . 'index.php?option=com_hikashop&ctrl=product&task=updatecart&tmpl=raw';
 
 // "Pair it with": the related products chosen in HikaShop (product > Related products), then other products of
@@ -83,6 +107,7 @@ $menuItem = $app->getMenu()->getActive();
 // One address per product for search engines: under the shop menu item of the product's own category
 $pageUrl = amuj_seo_abs(amuj_product_url($mainId) ?: Route::_($p['url']));
 $inStock  = (bool) array_filter($p['variants'], function ($v) { return !empty($v[1]); }) || !$p['variants'];
+$variantPriceValues = array_values(array_unique(array_column($p['variants'], 2)));
 $images   = array_values(array_unique(array_map(function ($img) { return amuj_seo_abs(amuj_img($img)); }, $gallery ?: [$p['img']])));
 $seoDesc  = amuj_seo_text($p['desc']) ?: amuj_seo_text($p['name'] . (count($colorNames) ? ' در رنگ‌های ' . implode('، ', $colorNames) : '')
     . ($hasSizes ? '، سایز ' . implode(' تا ', [reset($p['sizes']), end($p['sizes'])]) : '') . '. خرید آنلاین از گالری آموژ.');
@@ -92,11 +117,12 @@ if ($menuItem && !$menuItem->home) {
 }
 $crumbs[] = ['@type' => 'ListItem', 'position' => count($crumbs) + 1, 'name' => $p['name'], 'item' => $pageUrl];
 amuj_seo([
+    'title'       => $p['name'],
     'description' => $seoDesc,
     'image'       => $images[0] ?? '',
     'type'        => 'product',
     'canonical'   => $pageUrl,
-    'og'          => ['product:price:amount' => (string) round($p['price'] * 10), 'product:price:currency' => 'IRR'],
+    'og'          => ['product:price:amount' => (string) round($displayPrice * 10), 'product:price:currency' => 'IRR'],
     'schema'      => [
         '@type'       => 'Product',
         'name'        => $p['name'],
@@ -105,7 +131,14 @@ amuj_seo([
         'sku'         => $p['code'],
         'brand'       => ['@type' => 'Brand', 'name' => $app->get('sitename')],
         'color'       => implode('، ', $colorNames),
-        'offers'      => [
+        'offers'      => count($variantPriceValues) > 1 ? [
+            '@type' => 'AggregateOffer',
+            'url' => $pageUrl,
+            'priceCurrency' => 'IRR',
+            'lowPrice' => (string) round(min($variantPriceValues) * 10),
+            'highPrice' => (string) round(max($variantPriceValues) * 10),
+            'offerCount' => count($p['variants']),
+        ] : [
             '@type'         => 'Offer',
             'url'           => $pageUrl,
             // schema.org needs an ISO currency: the shop prices in toman, 1 toman = 10 rial
@@ -126,9 +159,12 @@ amuj_seo(['schema' => ['@type' => 'BreadcrumbList', 'itemListElement' => $crumbs
             <div class="az-product-text"><?php echo \Joomla\CMS\HTML\HTMLHelper::_('content.prepare', $p['desc']); ?></div>
         <?php endif; ?>
 
-        <?php if ($colorNames || $hasSizes) : ?>
+        <?php if ($colorNames || $hasSizes || !empty($p['specs'])) : ?>
             <h4>مشخصات</h4>
             <ul>
+                <?php foreach ($p['specs'] ?? [] as $spec) : ?>
+                    <li><?php echo $this->escape($spec['label']); ?>: <span<?php echo $spec['label'] === 'جنس' ? ' data-az-material' : ''; ?>><?php echo $this->escape(amuj_fa($spec['text'])); ?></span></li>
+                <?php endforeach; ?>
                 <?php if ($colorNames) : ?><li>رنگ‌بندی: <?php echo implode('، ', $colorNames); ?></li><?php endif; ?>
                 <?php if ($hasSizes) : ?><li>سایزها: <?php echo implode('، ', $p['sizes']); ?></li><?php endif; ?>
             </ul>
@@ -141,23 +177,32 @@ amuj_seo(['schema' => ['@type' => 'BreadcrumbList', 'itemListElement' => $crumbs
     <div class="az-product-gallery" data-az-gallery uk-lightbox="animation: fade; nav: thumbnav">
         <?php $first = true; foreach ($gallery as $colorIndex => $img) : ?>
             <a class="az-zoom" href="<?php echo amuj_img($img); ?>" data-color="<?php echo $colorIndex; ?>" data-caption="<?php echo $this->escape($p['name']); ?>" aria-label="بزرگ‌نمایی عکس">
-                <img src="<?php echo amuj_img($img); ?>" alt="<?php echo $this->escape($p['name'] . (count($p['color_images']) > 1 ? ' — ' . $colorNames[$colorIndex] : '')); ?>"<?php echo $first || count($p['color_images']) > 1 ? '' : ' loading="lazy"'; ?>>
+                <img src="<?php echo amuj_img($img); ?>" alt="<?php echo $this->escape($p['name'] . (count($p['color_images']) > 1 && isset($colorNames[$colorIndex]) ? ' — ' . $colorNames[$colorIndex] : '')); ?>"<?php echo $first || (count($p['color_images']) > 1 && isset($colorNames[$colorIndex])) ? '' : ' loading="lazy"'; ?>>
             </a>
         <?php $first = false; endforeach; ?>
     </div>
 
-    <aside class="az-product-buy" data-az-product data-name="<?php echo $this->escape($p['name']); ?>" data-price="<?php echo amuj_price($p['price']); ?>"
+    <aside class="az-product-buy" data-az-product data-name="<?php echo $this->escape($p['name']); ?>" data-price="<?php echo amuj_price($displayPrice); ?>"
            data-img="<?php echo amuj_img($p['img']); ?>" data-az-variants="<?php echo $variantJson; ?>" data-az-cart="<?php echo $cartUrl; ?>"
            data-az-requested="<?php echo htmlspecialchars(json_encode(amuj_restock_requests())); ?>">
         <h1><?php echo $this->escape($p['name']); ?></h1>
-        <div class="az-price"><?php echo amuj_price($p['price']); ?></div>
+        <div class="az-price" data-az-variant-price><?php echo amuj_price($displayPrice); ?></div>
+
+        <?php if (count($materials) > 1) : ?>
+            <label class="az-small" for="az-material">جنس</label>
+            <select id="az-material" class="uk-select uk-margin-small-bottom" data-az-material-choice>
+                <?php foreach ($materials as $material) : ?>
+                    <option value="<?php echo $this->escape($material); ?>"<?php echo $material === $defaultMaterial ? ' selected' : ''; ?>><?php echo $this->escape($material); ?></option>
+                <?php endforeach; ?>
+            </select>
+        <?php endif; ?>
 
         <?php if ($colorNames) : ?>
             <div class="az-small az-muted">رنگ: <span data-az-color-label><?php echo $colorNames[0]; ?></span></div>
             <div class="az-colors" data-az-choice="single">
                 <?php foreach ($colorNames as $i => $name) : ?>
                     <button type="button" class="az-swatch<?php echo $i === 0 ? ' is-active' : ''; ?>" style="background:<?php echo $p['colors'][$i]; ?>"
-                            data-az-color="<?php echo $i; ?>" data-value="<?php echo $colorIds[$i]; ?>" data-name="<?php echo $this->escape($name); ?>" aria-label="<?php echo $this->escape($name); ?>"></button>
+                            data-az-color="<?php echo $colorPhotoIndexes[$i] ?? 0; ?>" data-value="<?php echo $colorIds[$i]; ?>" data-name="<?php echo $this->escape($name); ?>" aria-label="<?php echo $this->escape($name); ?>"></button>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>

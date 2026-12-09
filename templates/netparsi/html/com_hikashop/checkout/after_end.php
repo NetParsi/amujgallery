@@ -17,6 +17,17 @@ $order = $this->order;
 $url   = $this->url;
 $paymentInfo = '';
 
+// Card-to-card order opened again: the same card instructions as right after ordering (end.php)
+if (($order->order_payment_method ?? '') === 'banktransfer' && !empty($order->order_payment_id)) {
+    defined('AMUJ_BASE') || define('AMUJ_BASE', \Joomla\CMS\Uri\Uri::root());
+    defined('AMUJ_ROOT') || define('AMUJ_ROOT', JPATH_ROOT);
+    require_once JPATH_THEMES . '/netparsi/static/_helpers.php';
+    $params = \Joomla\CMS\Factory::getDbo()->setQuery('SELECT payment_params FROM ' . hikashop_table('payment')
+        . ' WHERE payment_id = ' . (int) $order->order_payment_id)->loadResult();
+    $params = hikashop_unserialize($params);
+    $paymentInfo = !empty($params->information) ? amuj_bank_info(hikashop_translate($params->information)) : '';
+}
+
 $app->triggerEvent('onHikashopOrderTrackingDisplay', [$order]);
 
 require __DIR__ . '/_amuj_thanks.php';

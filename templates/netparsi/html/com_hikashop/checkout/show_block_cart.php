@@ -95,7 +95,7 @@ $coupon = !empty($cart->coupon) ? (float) ($cart->coupon->discount_value ?? 0) :
         <?php endif; ?>
         <div class="az-summary-row">
             <span>هزینه ارسال<?php if ($shippingName) : ?> <small class="az-muted">(<?php echo $this->escape(implode('، ', $shippingName)); ?>)</small><?php endif; ?></span>
-            <span><?php echo $shippingCost === null ? '<span class="az-muted">انتخاب نشده</span>' : ($shippingCost > 0 ? amuj_price($shippingCost) : 'رایگان'); ?></span>
+            <span><?php echo $shippingCost === null ? '<span class="az-muted">انتخاب نشده</span>' : amuj_shipping_cost_text($shippingCost, (array) ($cart->shipping ?? []), $subtotal); ?></span>
         </div>
         <?php foreach ((array) ($cart->additional ?? []) as $key => $add) :
             $value = (float) ($add->price_value_with_tax ?? $add->price_value ?? 0);

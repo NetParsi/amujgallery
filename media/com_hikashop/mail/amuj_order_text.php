@@ -22,7 +22,7 @@ if (!$isAdmin) {
 }
 $out[] = strip_tags($amujMail['intro']);
 $out[] = '';
-$out[] = 'شماره سفارش: ' . amuj_fa($order->order_number);
+$out[] = 'شماره سفارش: ' . amuj_order_no($order->order_number);
 $out[] = 'وضعیت: ' . hikashop_orderStatus($order->order_status);
 if (!$isAdmin && !empty($order->order_tracking_code)) {
     $out[] = 'کد رهگیری مرسوله: ' . trim($order->order_tracking_code);
@@ -46,7 +46,16 @@ foreach ((array) ($order->additional ?? []) as $add) {
 if ((float) $order->order_discount_price > 0) {
     $out[] = 'تخفیف: ' . amuj_price((float) $order->order_discount_price);
 }
-$out[] = 'هزینه ارسال: ' . ((float) $order->order_shipping_price > 0 ? amuj_price((float) $order->order_shipping_price) : 'رایگان');
+$subtotalText = 0;
+foreach ((array) $order->products as $op) {
+    if (empty($op->order_product_option_parent_id) && (int) $op->order_product_quantity > 0) {
+        $subtotalText += ((float) $op->order_product_price + (float) $op->order_product_tax) * (int) $op->order_product_quantity;
+    }
+}
+$out[] = 'هزینه ارسال: ' . amuj_shipping_cost_text((float) $order->order_shipping_price, (string) $order->order_shipping_id, $subtotalText);
+if ($tailor = amuj_order_tailoring($order)) {
+    $out[] = $tailor['title'] . ': ' . amuj_price($tailor['price']) . ($tailor['notes'] !== '' ? ' — ' . preg_replace('/\s+/u', ' ', $tailor['notes']) : '');
+}
 if ($wallet > 0) {
     $out[] = 'پرداخت از کیف پول: ' . amuj_price($wallet);
 }

@@ -41,7 +41,7 @@ amuj_account_open('orders');
             ?>
             <a class="az-order-row" href="<?php echo amuj_order_url($order->order_id); ?>" data-group="<?php echo $group; ?>">
                 <div class="az-order-row-info">
-                    <strong dir="ltr"><?php echo amuj_fa($order->order_number); ?></strong>
+                    <strong dir="ltr"><?php echo amuj_order_no($order->order_number); ?></strong>
                     <span class="az-muted"><?php echo amuj_jdate($order->order_created); ?> · <?php echo amuj_fa(count($imgs)); ?> کالا</span>
                 </div>
                 <div class="az-order-thumbs">

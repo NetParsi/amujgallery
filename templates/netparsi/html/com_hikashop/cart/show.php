@@ -176,12 +176,12 @@ endif;
         <div class="az-summary-row"><span>جمع کالاها (<?php echo amuj_fa($count); ?>)</span><span><?php echo amuj_price($total); ?></span></div>
         <div class="az-summary-row">
             <span>هزینه ارسال</span>
-            <span class="az-muted"><?php echo $remaining ? 'وابسته به آدرس' : 'رایگان'; ?></span>
+            <span class="az-muted"><?php echo $remaining ? 'پس‌کرایه' : 'رایگان'; ?></span>
         </div>
         <div class="az-summary-row is-total"><span>جمع کل</span><span><?php echo amuj_price($total); ?></span></div>
 
         <a class="az-btn az-btn--block az-cart-next" href="<?php echo $checkout; ?>">ادامه فرایند خرید</a>
-        <p class="az-small az-muted uk-margin-small-top">هزینه ارسال نهایی پس از ثبت آدرس در مرحله بعد محاسبه می‌شود.</p>
+        <p class="az-small az-muted uk-margin-small-top"><?php echo $remaining ? 'هزینه ارسال هنگام تحویل سفارش پرداخت می‌شود (پس‌کرایه).' : 'ارسال این سفارش رایگان است.'; ?></p>
     </aside>
 </div>
 

@@ -106,14 +106,14 @@ if (!$user->guest && !$isFailed) {
         <div class="az-thanks-pay">
             <div class="az-thanks-pay-amount"><span>مبلغ قابل واریز</span><strong><?php echo amuj_price($total); ?></strong></div>
             <div class="az-thanks-pay-info"><?php echo $paymentInfo; ?></div>
-            <p class="az-small az-muted">شماره سفارش (<?php echo amuj_fa($order->order_number); ?>) را در توضیحات واریز بنویسید.</p>
+            <p class="az-small az-muted">شماره سفارش (<?php echo amuj_order_no($order->order_number); ?>) را در توضیحات واریز بنویسید.</p>
         </div>
     <?php endif; ?>
 
     <?php if (!$isFailed) : ?>
         <div class="az-thanks-card">
             <div class="az-thanks-meta">
-                <div><span>شماره سفارش</span><strong dir="ltr"><?php echo amuj_fa($order->order_number); ?></strong></div>
+                <div><span>شماره سفارش</span><strong dir="ltr"><?php echo amuj_order_no($order->order_number); ?></strong></div>
                 <div><span>وضعیت</span><strong><?php echo $isPaid ? 'پرداخت‌شده' : 'در انتظار پرداخت'; ?></strong></div>
                 <?php if ($wallet > 0 && $total <= 0) : ?>
                     <div><span>پرداخت از کیف پول</span><strong><?php echo amuj_price($wallet); ?></strong></div>
@@ -155,6 +155,15 @@ if (!$user->guest && !$isFailed) {
                         </div>
                     </div>
                 <?php endforeach; ?>
+                <?php if ($tailor = amuj_order_tailoring($order)) : ?>
+                    <div class="az-summary-item az-thanks-tailor">
+                        <div>
+                            <div><?php echo $this->escape($tailor['title']); ?></div>
+                            <?php if ($tailor['notes'] !== '') : ?><div class="az-muted"><?php echo nl2br($this->escape($tailor['notes'])); ?></div><?php endif; ?>
+                            <div><?php echo amuj_price($tailor['price']); ?></div>
+                        </div>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <?php if ($address || $shipName) : ?>

@@ -2136,3 +2136,67 @@ html.az-intro-on .az-header .az-logo { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .az-co-live .hikashop_checkout_loading > .hikashop_checkout_loading_spinner::after { animation: none; width: 100%; }
 }
+
+/* ---------- Custom tailoring switch (plugin amujtailoring) ---------- */
+.az-tailor-switch { display: flex; gap: 14px; align-items: center; cursor: pointer; padding: 16px 18px; border: 1px solid var(--az-line); transition: border-color .2s, background-color .2s, box-shadow .2s; }
+.az-tailor-switch:hover { box-shadow: inset 0 0 0 1px #000; background: var(--az-accent-soft); }
+.az-tailor.is-on .az-tailor-switch { border-color: #000; background: var(--az-accent-soft); }
+.az-tailor-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.az-tailor-track { position: relative; flex: none; width: 40px; height: 22px; border-radius: 11px; background: var(--az-line); transition: background-color .2s; }
+.az-tailor-track::after { content: ""; position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .2s; }
+.az-tailor-switch input:checked + .az-tailor-track { background: var(--az-accent-ink); }
+.az-tailor-switch input:checked + .az-tailor-track::after { transform: translateX(-18px); }
+.az-tailor-switch input:focus-visible + .az-tailor-track { outline: 2px solid #000; outline-offset: 2px; }
+.az-tailor-text strong { display: block; font-weight: 500; font-size: 14px; }
+.az-tailor-text small { font-size: 13px; color: var(--az-gray); }
+.az-tailor-notes { margin-top: 14px; }
+.az-tailor-notes label { display: block; font-size: 13px; margin-bottom: 6px; }
+.az-tailor-notes .az-textarea { width: 100%; height: 110px; }
+.az-req { color: var(--az-accent-ink); }
+.az-tailor-text-dd { white-space: normal; line-height: 1.9; }
+.az-thanks-tailor > div { padding-right: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .az-tailor-track, .az-tailor-track::after { transition: none; }
+}
+
+/* ---------- Bank cards of the card-to-card instructions (amuj_bank_info) ---------- */
+.az-thanks-pay:has(.az-bank) { padding: 24px; }
+.az-thanks-pay:has(.az-bank) .az-thanks-pay-amount { padding-bottom: 16px; margin-bottom: 20px; }
+.az-thanks-pay:has(.az-bank) > .az-small { margin: 6px 0 0; line-height: 1.9; }
+.az-bank { line-height: 1.6; container-type: inline-size; }
+.az-bank-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.az-bank-card {
+  container-type: inline-size; min-width: 0; box-sizing: border-box;
+  position: relative; overflow: hidden; display: grid; gap: 8px 12px; align-content: space-between;
+  grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "top top" "no no" "holder copy";
+  aspect-ratio: 1.586; padding: 18px 20px; border-radius: 14px; color: #fff;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(178, 204, 157, .35) 0%, rgba(178, 204, 157, 0) 55%), linear-gradient(135deg, #1d211b 0%, #2f3a29 55%, #4c6340 100%);
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .45);
+}
+.az-bank-card::after { content: ""; position: absolute; inset: auto -30% -60% auto; width: 75%; aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .08); pointer-events: none; }
+.az-bank-card-top { grid-area: top; display: flex; justify-content: space-between; align-items: center; }
+.az-bank-card-bank { font-size: 13px; opacity: .85; }
+.az-bank-card-chip { width: 32px; height: 24px; border-radius: 5px; background: linear-gradient(135deg, #e6d9a8, #b8a46a); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); }
+.az-bank-card-no {
+  grid-area: no; direction: ltr; unicode-bidi: isolate; text-align: center; white-space: nowrap;
+  font-size: 17px; font-size: min(22px, 7.3cqi); letter-spacing: .08em; font-weight: 600; font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+.az-bank-card-holder { grid-area: holder; align-self: end; min-width: 0; }
+.az-bank-card-holder small { display: block; font-size: 11px; opacity: .65; margin-bottom: 2px; }
+.az-bank-card-holder strong { display: block; font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.az-bank-card-copy {
+  grid-area: copy; align-self: end; position: relative; z-index: 1; border: 1px solid rgba(255, 255, 255, .55); border-radius: 999px;
+  background: transparent; color: #fff; font: inherit; font-size: 12px; line-height: 1.4; padding: 6px 12px; white-space: nowrap; cursor: pointer; transition: background-color .2s, color .2s;
+}
+.az-bank-card-copy:hover, .az-bank-card-copy:focus-visible { background: #fff; color: #000; outline: none; }
+.az-bank .az-bank-note { margin: 18px 0 0; font-size: 13px; color: var(--az-gray); line-height: 1.9; }
+.az-bank .az-bank-note + .az-bank-note { margin-top: 4px; }
+/* One card per row when the box is too narrow for two readable cards (small screens, account column) */
+@container (max-width: 579px) {
+  .az-bank-cards { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .az-bank-card { width: 100%; max-width: 380px; justify-self: center; }
+}
+@media (max-width: 640px) {
+  .az-thanks-pay:has(.az-bank) { padding: 20px 16px; }
+}

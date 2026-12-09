@@ -11,6 +11,7 @@
  */
 
 defined('_JEXEC') or die;
+require_once __DIR__ . '/_social.php';
 
 if (!function_exists('amuj_seo')) {
 
@@ -33,7 +34,8 @@ if (!function_exists('amuj_seo')) {
     /** Plain text for a meta description (no tags, one line, at most $max characters) */
     function amuj_seo_text($html, $max = 160)
     {
-        $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $html), ENT_QUOTES, 'UTF-8')));
+        $html = preg_replace('#</(?:p|li|div|h[1-6])\s*>|<br\s*/?>#i', ' ', (string) $html);
+        $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8')));
         if (mb_strlen($text) > $max) {
             $text = rtrim(mb_substr($text, 0, $max - 1), ' ،,.') . '…';
         }
@@ -63,6 +65,9 @@ if (!function_exists('amuj_seo')) {
         $desc     = $seo['description'] ?? (trim((string) $doc->getDescription()) ?: amuj_seo_text(amuj_var('site_description',
             'گالری آموژ؛ فروشگاه لباس زنانه با کالکشن‌های مانتو، کت، پالتو و پیراهن. خرید آنلاین با ارسال به سراسر ایران و ۱۴ روز مهلت تعویض.')));
         $image    = amuj_seo_abs($seo['image'] ?? 'images/products/cream/1.jpg');
+        $shareImage = amuj_social_image($image, JPATH_ROOT, $root);
+        $image = $shareImage['url'];
+        $shareTitle = $seo['title'] ?? $title;
         $current  = \Joomla\CMS\Uri\Uri::getInstance();
         $canonical = $seo['canonical'] ?? $current->toString(['scheme', 'host', 'port', 'path']);
 
@@ -72,7 +77,7 @@ if (!function_exists('amuj_seo')) {
             $doc->setMetaData('robots', $seo['robots']);
         }
         $robots = (string) $doc->getMetaData('robots');
-        if (stripos($robots, 'noindex') === false) {
+        if (stripos($robots, 'noindex') === false || !empty($seo['canonical'])) {
             $doc->addHeadLink(htmlspecialchars(amuj_seo_abs($canonical)), 'canonical');
         }
 
@@ -81,10 +86,15 @@ if (!function_exists('amuj_seo')) {
             'og:site_name' => $site,
             'og:locale'    => 'fa_IR',
             'og:type'      => ($seo['type'] ?? '') === 'product' ? 'product' : 'website',
-            'og:title'     => $title,
+            'og:title'     => $shareTitle,
             'og:description' => $desc,
             'og:url'       => amuj_seo_abs($canonical),
             'og:image'     => $image,
+            'og:image:secure_url' => str_starts_with($image, 'https://') ? $image : null,
+            'og:image:type' => $shareImage['type'] ?? null,
+            'og:image:width' => $shareImage['width'] ?? null,
+            'og:image:height' => $shareImage['height'] ?? null,
+            'og:image:alt' => $shareTitle,
         ];
         foreach ($seo['og'] ?? [] as $k => $v) {
             $og[$k] = $v;
@@ -95,6 +105,10 @@ if (!function_exists('amuj_seo')) {
             }
         }
         $doc->setMetaData('twitter:card', 'summary_large_image');
+        $doc->setMetaData('twitter:title', $shareTitle);
+        $doc->setMetaData('twitter:description', $desc);
+        $doc->setMetaData('twitter:image', $image);
+        $doc->setMetaData('twitter:image:alt', $shareTitle);
 
         // Structured data: the shop on every page, plus the page's own (product, breadcrumb...)
         $graph = [[

@@ -111,7 +111,8 @@ if (!function_exists('amuj_url')) {
     function amuj_color_hex($name)
     {
         $map = ['سفید' => '#f6f3ec', 'مشکی' => '#000', 'سبز' => '#bcd6b4', 'آبی' => '#a9c4e2', 'کرم' => '#efe6d4',
-            'قهوه‌ای' => '#6b4f3a', 'بژ' => '#c8b8a0', 'سرمه‌ای' => '#1f2a44', 'طوسی' => '#8a8a8a', 'قرمز' => '#a3262a'];
+            'قهوه‌ای' => '#6b4f3a', 'بژ' => '#c8b8a0', 'سرمه‌ای' => '#1f2a44', 'طوسی' => '#8a8a8a', 'قرمز' => '#a3262a',
+            'زرشکی' => '#800020', 'شیری' => '#fff8e7', 'صورتی' => '#efb8c8', 'زرد' => '#f5df83', 'شتری' => '#af8058'];
 
         return $map[$name] ?? '#ccc';
     }
@@ -123,6 +124,7 @@ if (!function_exists('amuj_url')) {
      */
     function amuj_hika_products(array $ids)
     {
+        require_once __DIR__ . '/_product_fields.php';
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
         if (!$ids || !function_exists('hikashop_table')) {
             return [];
@@ -175,7 +177,14 @@ if (!function_exists('amuj_url')) {
             $variantIds[] = (int) $v->product_id;
         }
         $variantFiles = [];
+        $variantPrices = [];
+        $variantSpecs = [];
         if ($variantIds) {
+            $variantPrices = $db->setQuery('SELECT price_product_id, MIN(price_value) AS price FROM ' . hikashop_table('price')
+                . ' WHERE price_product_id IN (' . implode(',', array_unique($variantIds)) . ')'
+                . ' AND price_currency_id = ' . (int) hikashop_config()->get('main_currency', 190)
+                . ' GROUP BY price_product_id')->loadAssocList('price_product_id', 'price');
+            $variantSpecs = amuj_product_specs($variantIds);
             foreach ($db->setQuery('SELECT file_ref_id, file_path FROM ' . hikashop_table('file')
                 . " WHERE file_type = 'product' AND file_ref_id IN (" . implode(',', $variantIds) . ') ORDER BY file_ordering, file_id')->loadObjectList() as $f) {
                 $variantFiles[$f->file_ref_id] = $variantFiles[$f->file_ref_id] ?? $upload . $f->file_path;
@@ -183,6 +192,7 @@ if (!function_exists('amuj_url')) {
         }
 
         $out = [];
+        $specifications = amuj_product_specs($ids);
         foreach ($ids as $id) {
             if (!isset($rows[$id])) {
                 continue;
@@ -197,7 +207,9 @@ if (!function_exists('amuj_url')) {
                 $s = $v['size'] ?? [0, '', 0];
                 $colors[$c[0]] = [$c[1], $c[2]];
                 $sizes[$s[0]]  = [$s[1], $s[2]];
-                $map[$c[0] . '|' . $s[0]] = [$vid, $v['available']];
+                $variantPrice = (float) ($variantPrices[$vid] ?? ($prices[$id]->price ?? 0));
+                $map[$c[0] . '|' . $s[0]] = [$vid, $v['available'], $variantPrice, amuj_price($variantPrice),
+                    $variantSpecs[$vid]['amuj_fabric']['text'] ?? ''];
                 $sizeAvailable[$s[0]] = ($sizeAvailable[$s[0]] ?? false) || $v['available'];
                 if (isset($variantFiles[$vid]) && !isset($colorImages[$c[0]])) {
                     $colorImages[$c[0]] = $variantFiles[$vid];
@@ -222,7 +234,9 @@ if (!function_exists('amuj_url')) {
                 'name'         => $r->product_name,
                 'code'         => $r->product_code,
                 'desc'         => $r->product_description,
+                'specs'        => $specifications[$id] ?? [],
                 'price'        => (float) ($prices[$id]->price ?? 0),
+                'price_from'   => count(array_unique(array_column($map, 2))) > 1,
                 'img'          => $images[0],
                 'img2'         => $images[1] ?? $images[0],
                 'images'       => $images,
@@ -518,6 +532,158 @@ if (!function_exists('amuj_url')) {
     }
 
     /**
+     * Text of the shipping cost. $methods: shipping method objects or ids. A zero cost of a "پس‌کرایه" method
+     * (shipping type amujzone, option amuj_postpaid) reads «پس‌کرایه», or «رایگان» once $subtotal reaches the
+     * free-shipping amount; any other zero cost reads «رایگان».
+     */
+    function amuj_shipping_cost_text($cost, $methods, $subtotal = 0)
+    {
+        $cost = (float) $cost;
+        if ($cost > 0) {
+            return amuj_price($cost);
+        }
+        $free = amuj_free_shipping();
+        if ($free > 0 && (float) $subtotal >= $free) {
+            return 'رایگان';
+        }
+        return amuj_shipping_postpaid($methods) ? 'پس‌کرایه' : 'رایگان';
+    }
+
+    /** True when one of the methods (objects, ids, or HikaShop's "id@warehouse,id" string) is paid on delivery. */
+    function amuj_shipping_postpaid($methods)
+    {
+        static $cache = [];
+        if (is_string($methods)) {
+            $methods = preg_split('/[,;]/', preg_replace('/@\d+/', '', $methods));
+        }
+        foreach ((array) $methods as $m) {
+            $id = is_object($m) ? (int) ($m->shipping_id ?? 0) : (int) $m;
+            if (is_object($m) && isset($m->shipping_type, $m->shipping_params) && is_object($m->shipping_params)) {
+                if ($m->shipping_type === 'amujzone' && !empty($m->shipping_params->amuj_postpaid)) {
+                    return true;
+                }
+                continue;
+            }
+            if (!$id) {
+                continue;
+            }
+            if (!isset($cache[$id])) {
+                $db = \Joomla\CMS\Factory::getDbo();
+                $row = $db->setQuery('SELECT shipping_type, shipping_params FROM ' . hikashop_table('shipping') . ' WHERE shipping_id = ' . $id)->loadObject();
+                $params = $row ? hikashop_unserialize($row->shipping_params) : null;
+                $cache[$id] = $row && $row->shipping_type === 'amujzone' && !empty($params->amuj_postpaid);
+            }
+            if ($cache[$id]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Custom tailoring line of an order (plugin amujtailoring): ['title', 'price', 'notes'] or null. */
+    function amuj_order_tailoring($order)
+    {
+        foreach ((array) ($order->additional ?? []) as $add) {
+            $p = is_string($add->order_product_params ?? null) ? json_decode($add->order_product_params) : ($add->order_product_params ?? null);
+            if (!empty($p->additional_key) && $p->additional_key === 'amujtailoring') {
+                return [
+                    'title' => strip_tags((string) ($add->order_product_name ?? 'شخصی‌دوزی')) ?: 'شخصی‌دوزی',
+                    'price' => (float) $add->order_product_price + (float) ($add->order_product_tax ?? 0),
+                    'notes' => trim((string) ($add->order_product_options ?? '')),
+                ];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Cards and other lines of the bank-transfer instructions (HikaShop > Payment methods > کارت به کارت).
+     * Each paragraph (or line) with a 16-digit number is one card; the rest of that paragraph gives the holder
+     * («به نام: ...») and the bank («(بانک ...)» or «بانک ...»). Paragraphs without a number are notes.
+     * @return array ['cards' => [['number' => '5022 2913 ...', 'digits' => '5022...', 'holder' => '', 'bank' => '']], 'notes' => [string]]
+     */
+    function amuj_bank_parse($html)
+    {
+        $text = preg_replace('#<br\s*/?>#i', "\n", (string) $html);
+        $text = preg_replace('#</(p|div|li)>#i', "\n\n", $text);
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES, 'UTF-8');
+        $blocks = preg_split('/\n\s*\n/u', str_replace("\r", '', $text));
+        $fa = ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9'];
+        $cards = $notes = [];
+        foreach ($blocks as $block) {
+            $block = trim(preg_replace('/[ \t\x{00A0}]+/u', ' ', $block));
+            if ($block === '') {
+                continue;
+            }
+            if (!preg_match('/(?<![\d۰-۹])((?:[\d۰-۹][\s\-]?){15}[\d۰-۹])(?![\d۰-۹])/u', $block, $m)) {
+                $notes[] = $block;
+                continue;
+            }
+            $digits = preg_replace('/\D/', '', strtr($m[1], $fa));
+            $rest = trim(str_replace($m[1], ' ', $block));
+            $rest = preg_replace('/(شماره\s*کارت|کارت)\s*[:：]?/u', ' ', $rest);
+            $bank = '';
+            if (preg_match('/\(?\s*(بانک\s+[^\n()،,]+?)\s*\)?\s*(?:$|\n|،|,)/u', $rest, $b)) {
+                $bank = trim($b[1]);
+                $rest = str_replace($b[0], ' ', $rest);
+            }
+            $holder = trim(preg_replace('/^\s*(به\s*نام|صاحب\s*حساب|نام)\s*[:：]?\s*/u', '', trim(preg_replace('/\s+/u', ' ', str_replace(['(', ')'], ' ', $rest)))));
+            $holder = trim(preg_replace('/^\s*(به\s*نام|صاحب\s*حساب)\s*[:：]?\s*/u', '', $holder), " \t:：-—");
+            $cards[] = ['number' => implode(' ', str_split($digits, 4)), 'digits' => $digits, 'holder' => $holder, 'bank' => $bank];
+        }
+        return ['cards' => $cards, 'notes' => $notes];
+    }
+
+    /**
+     * Bank-transfer instructions as cards: on the site with a copy button ($copy), in e-mails as plain
+     * inline-styled boxes ($copy = false). Instructions without any card number are returned unchanged.
+     */
+    function amuj_bank_info($html, $copy = true)
+    {
+        $html = (string) $html;
+        if ($html === '') {
+            return '';
+        }
+        $info = amuj_bank_parse($html);
+        if (!$info['cards']) {
+            return $html;
+        }
+        $e = function ($s) {
+            return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+        };
+
+        if (!$copy) {
+            $out = '';
+            foreach ($info['cards'] as $c) {
+                $out .= '<div style="border:1px solid #dddddd;padding:12px 14px;margin:0 0 10px;">'
+                    . ($c['bank'] ? '<div style="font-size:12px;color:#7a7a7a;">' . $e($c['bank']) . '</div>' : '')
+                    . '<div dir="ltr" style="direction:ltr;text-align:left;font-size:18px;font-weight:bold;letter-spacing:2px;white-space:nowrap;margin:4px 0;">' . $e($c['number']) . '</div>'
+                    . ($c['holder'] ? '<div style="font-size:13px;">به نام ' . $e($c['holder']) . '</div>' : '')
+                    . '</div>';
+            }
+            foreach ($info['notes'] as $n) {
+                $out .= '<div style="font-size:13px;color:#555555;margin-top:6px;">' . nl2br($e($n)) . '</div>';
+            }
+            return $out;
+        }
+
+        $out = '<div class="az-bank"><div class="az-bank-cards">';
+        foreach ($info['cards'] as $c) {
+            $out .= '<div class="az-bank-card">'
+                . '<div class="az-bank-card-top"><span class="az-bank-card-bank">' . $e($c['bank'] ?: 'کارت بانکی') . '</span><span class="az-bank-card-chip" aria-hidden="true"></span></div>'
+                . '<div class="az-bank-card-no" dir="ltr" data-az-copy-text>' . $e($c['number']) . '</div>'
+                . '<div class="az-bank-card-holder">' . ($c['holder'] ? '<small>به نام</small><strong>' . $e($c['holder']) . '</strong>' : '') . '</div>'
+                . '<button type="button" class="az-bank-card-copy" data-az-copy="شماره کارت کپی شد" aria-label="کپی شماره کارت ' . $e($c['number']) . '">کپی شماره کارت</button>'
+                . '</div>';
+        }
+        $out .= '</div>';
+        foreach ($info['notes'] as $n) {
+            $out .= '<p class="az-bank-note">' . nl2br($e($n)) . '</p>';
+        }
+        return $out . '</div>';
+    }
+
+    /**
      * Site-wide value from the "Global variables" component (com_globalvars, admin: Components > متغیرهای سراسری).
      * Missing, unpublished or empty -> $default.
      */
@@ -730,6 +896,14 @@ if (!function_exists('amuj_url')) {
             '5' => '۵', '6' => '۶', '7' => '۷', '8' => '۸', '9' => '۹', ',' => '٬']);
     }
 
+    /** Order number as typed by customers and the store (AMJ00010): Latin digits, HTML-escaped. */
+    function amuj_order_no($number)
+    {
+        $number = strtr((string) $number, ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9']);
+        return htmlspecialchars($number, ENT_QUOTES, 'UTF-8');
+    }
+
     function amuj_price($amount)
     {
         return amuj_fa(number_format($amount)) . ' تومان';
@@ -828,8 +1002,9 @@ if (!function_exists('amuj_url')) {
         $colors = $p['colors'] ?? [];
         $sizes  = $p['sizes'] ?? ['XS', 'S', 'M', 'L', 'XL'];
         $out    = $p['sizes_out'] ?? (isset($p['url']) ? [] : array_filter($sizes, function ($i) use ($id) { return ($id + $i) % 7 === 0; }, ARRAY_FILTER_USE_KEY));
+        $cardPrice = $p['variants'][($p['color_ids'][0] ?? 0) . '|' . ($p['size_ids'][0] ?? 0)][2] ?? $p['price'];
         ?>
-        <article class="az-card"<?php echo isset($p['url']) ? ' data-id="' . (int) $id . '"' : ''; ?> data-name="<?php echo $p['name']; ?>" data-color="<?php echo $p['color_names'][0] ?? ''; ?>" data-price="<?php echo amuj_price($p['price']); ?>" data-img="<?php echo amuj_img($p['img'], 300); ?>">
+        <article class="az-card"<?php echo isset($p['url']) ? ' data-id="' . (int) $id . '"' : ''; ?> data-name="<?php echo $p['name']; ?>" data-color="<?php echo $p['color_names'][0] ?? ''; ?>" data-price="<?php echo amuj_price($cardPrice); ?>" data-img="<?php echo amuj_img($p['img'], 300); ?>">
             <div class="az-card-media">
                 <a class="az-card-link" href="<?php echo $url; ?>">
                     <img src="<?php echo amuj_img($p['img'], 700); ?>" alt="<?php echo $p['name']; ?>" loading="lazy">
@@ -854,7 +1029,7 @@ if (!function_exists('amuj_url')) {
                 </div>
             </div>
             <a class="az-card-name" href="<?php echo $url; ?>"><?php echo $p['name']; ?></a>
-            <div class="az-card-price"><?php echo amuj_price($p['price']); ?></div>
+            <div class="az-card-price"><?php echo !empty($p['price_from']) ? 'از ' : ''; ?><?php echo amuj_price($p['price']); ?></div>
             <?php if (count($colors) > 1) : ?>
                 <div class="az-card-colors">
                     <?php foreach (array_slice($colors, 0, 3) as $hex) : ?><i style="background:<?php echo $hex; ?>"></i><?php endforeach; ?>

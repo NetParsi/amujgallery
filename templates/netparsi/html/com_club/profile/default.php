@@ -122,7 +122,7 @@ amuj_account_open('account');
         <a class="az-order-card" href="<?php echo amuj_order_url($last->order_id); ?>">
             <div class="az-order-card-top">
                 <div>
-                    <strong dir="ltr"><?php echo amuj_fa($last->order_number); ?></strong>
+                    <strong dir="ltr"><?php echo amuj_order_no($last->order_number); ?></strong>
                     <span class="az-muted"><?php echo amuj_jdate($last->order_created); ?> · <?php echo amuj_price($last->order_full_price); ?></span>
                 </div>
                 <span class="az-badge az-badge--<?php echo $mod; ?>"><?php echo $label; ?></span>
