@@ -17,7 +17,7 @@ $slideDuration = 5000;
     <ul class="uk-slideshow-items">
         <?php foreach ($categories as $category) : ?>
             <li class="az-hero-shade">
-                <div class="az-hero-split">
+                <div class="az-hero-split az-hero-split--<?php echo $e($category->alias); ?>">
                     <?php foreach (array_slice($category->images, 0, 3) as $img) : ?><img src="<?php echo $e($img->url); ?>" alt=""><?php endforeach; ?>
                 </div>
                 <div class="az-hero-caption">
