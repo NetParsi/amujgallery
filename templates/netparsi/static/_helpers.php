@@ -112,7 +112,10 @@ if (!function_exists('amuj_url')) {
     {
         $map = ['سفید' => '#f6f3ec', 'مشکی' => '#000', 'سبز' => '#bcd6b4', 'آبی' => '#a9c4e2', 'کرم' => '#efe6d4',
             'قهوه‌ای' => '#6b4f3a', 'بژ' => '#c8b8a0', 'سرمه‌ای' => '#1f2a44', 'طوسی' => '#8a8a8a', 'قرمز' => '#a3262a',
-            'زرشکی' => '#800020', 'شیری' => '#fff8e7', 'صورتی' => '#efb8c8', 'زرد' => '#f5df83', 'شتری' => '#af8058'];
+            'زرشکی' => '#800020', 'شیری' => '#fff8e7', 'صورتی' => '#efb8c8', 'زرد' => '#f5df83', 'شتری' => '#af8058',
+            'نارنجی' => '#b4623f', 'زیتونی' => '#6b6b3a', 'لیمویی' => '#f4eba6',
+            // Two-colour values: half and half
+            'مشکی-قهوه‌ای' => 'linear-gradient(90deg,#000 50%,#a9743f 50%)', 'صورتی-قهوه‌ای' => 'linear-gradient(90deg,#ee74b4 50%,#6b4f3a 50%)'];
 
         return $map[$name] ?? '#ccc';
     }
@@ -224,7 +227,7 @@ if (!function_exists('amuj_url')) {
                     break;
                 }
             }
-            uasort($sizes, function ($a, $b) { return $a[1] <=> $b[1]; });
+            uasort($sizes, function ($a, $b) { return $a[1] <=> $b[1] ?: strnatcmp($a[0], $b[0]); });
             $colors = array_map(function ($c) { return $c[0]; }, $colors);
             $sizes  = array_map(function ($s) { return $s[0]; }, $sizes);
             unset($colors[0], $sizes[0]);
