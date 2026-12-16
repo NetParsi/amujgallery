@@ -1594,9 +1594,22 @@ a.az-contact-card:hover { background: var(--az-accent-soft); box-shadow: none; }
   .az-hero-split { grid-template-columns: 1fr; }
   .az-hero-split img:not(:first-child) { display: none; }
 }
-/* Red collection: the first photo (the only one on mobile) stands in the middle on desktop */
-@media (min-width: 960px) { .az-hero-split--red img:nth-child(2) { order: -1; } }
-@media (max-width: 959px) { .az-hero-split--red img { object-position: 38% 20%; } }
+/* Red collection: the first photo (4:5) is shown almost uncropped.
+   Any landscape screen: in the middle, as wide as its height needs. Phones: on top, the other two below it. Upright tablets: alone. */
+@media (min-width: 640px) and (orientation: landscape) {
+  .az-hero-split--red { grid-template-columns: minmax(0, 1fr) min(calc(max(100vh - var(--az-bar-h), 560px) * .8), 46%) minmax(0, 1fr); }
+  .az-hero-split--red img:not(:first-child) { display: block; }
+  .az-hero-split--red img:nth-child(2) { order: -1; }
+}
+@media (min-width: 640px) and (orientation: portrait) {
+  .az-hero-split--red { grid-template-columns: 1fr; }
+  .az-hero-split--red img:not(:first-child) { display: none; }
+}
+@media (max-width: 639px) {
+  .az-hero-split--red { grid-template: min(125vw, 66%) minmax(0, 1fr) / 1fr 1fr; background: #14100e; }
+  .az-hero-split--red img:first-child { grid-column: 1 / -1; }
+  .az-hero-split--red img:not(:first-child) { display: block; }
+}
 
 /* ---------- Pre-presentation polish ---------- */
 /* All side panels share the light panel look */
